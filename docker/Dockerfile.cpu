@@ -1,9 +1,10 @@
 FROM python:3.11-slim
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml ./
-RUN pip install --no-cache-dir ".[speed]"
+RUN uv pip install --system --no-cache ".[speed]"
 COPY app ./app
 ENV TTS_DEVICE=cpu TTS_HOST=0.0.0.0 TTS_PORT=8800
 EXPOSE 8800

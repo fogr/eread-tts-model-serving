@@ -7,8 +7,8 @@ Wraps the [`vieneu`](https://pypi.org/project/vieneu/) package; ships 6 preset v
 ## Run (local, CPU)
 
 ```bash
-pip install ".[speed]"          # base = CPU (GGUF + ONNX codec, no torch)
-TTS_DEVICE=cpu uvicorn app.main:app --port 8800
+uv sync --extra speed           # base = CPU (GGUF + ONNX codec, no torch)
+TTS_DEVICE=cpu uv run uvicorn app.main:app --port 8800
 ```
 
 ## API
@@ -60,6 +60,6 @@ cleanly. A `RemoteTTSEngine` in that repo POSTs to `/v1/synthesize` (future work
 ## Tests
 
 ```bash
-pytest                              # unit + API (no weights, fast)
-TTS_RUN_INTEGRATION=1 pytest -m integration   # loads real model on CPU (slow, downloads)
+uv run pytest                              # unit + API (no weights, fast)
+TTS_RUN_INTEGRATION=1 uv run pytest -m integration   # loads real model on CPU (slow, downloads)
 ```

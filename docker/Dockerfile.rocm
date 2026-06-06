@@ -1,11 +1,12 @@
 FROM rocm/dev-ubuntu-22.04:6.4-complete
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3.11 python3-pip build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
+    python3.11 build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml ./
 # torch/torchaudio from the ROCm 6.4 index, then the package + gpu extra.
-RUN pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/rocm6.4 \
-    && pip install --no-cache-dir ".[gpu,speed]"
+RUN uv pip install --system --no-cache --python python3.11 torch torchaudio --index-url https://download.pytorch.org/whl/rocm6.4 \
+    && uv pip install --system --no-cache --python python3.11 ".[gpu,speed]"
 COPY app ./app
 # RX 9070 XT is gfx1201 (RDNA4). On ROCm builds that don't yet enumerate it, uncomment:
 # ENV HSA_OVERRIDE_GFX_VERSION=12.0.0

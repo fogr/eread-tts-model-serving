@@ -1,11 +1,12 @@
 FROM nvidia/cuda:12.8.0-runtime-ubuntu22.04
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3.11 python3-pip build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
+    python3.11 build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml ./
 # torch/torchaudio from the CUDA 12.8 index, then the package + gpu extra.
-RUN pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cu128 \
-    && pip install --no-cache-dir ".[gpu,speed]"
+RUN uv pip install --system --no-cache --python python3.11 torch torchaudio --index-url https://download.pytorch.org/whl/cu128 \
+    && uv pip install --system --no-cache --python python3.11 ".[gpu,speed]"
 COPY app ./app
 ENV TTS_DEVICE=cuda TTS_HOST=0.0.0.0 TTS_PORT=8800
 EXPOSE 8800
