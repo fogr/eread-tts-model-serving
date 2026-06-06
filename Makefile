@@ -5,6 +5,8 @@
 PORT  ?= 8800
 EXTRA ?= speed          # extra to install: speed (CPU) | gpu,speed (CUDA/ROCm)
 IMAGE ?= tts            # docker image name prefix
+VOICE ?=                # preset voice id for `make *.wav` (empty -> model default)
+SPEED ?= 1.0            # speed multiplier for `make *.wav`
 
 .PHONY: help install run dev test lint clean env \
         docker-cpu docker-cuda docker-rocm docker-run
@@ -24,6 +26,10 @@ run: install ## Start the service (reads .env if present)
 
 dev: install ## Start with autoreload on code changes
 	uv run uvicorn app.main:app --host 0.0.0.0 --port $(PORT) --reload
+
+%.wav: %.txt ## Synthesize file.txt -> file.wav (VOICE=, SPEED= to tune)
+	uv run python -m app.cli $< $@ \
+		$(if $(VOICE),--voice $(VOICE),) --speed $(SPEED)
 
 test: ## Run unit + API tests (no weights)
 	uv run pytest -q
