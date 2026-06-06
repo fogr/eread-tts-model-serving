@@ -25,3 +25,13 @@ def test_compose_model_version_cpu_gguf():
 def test_compose_model_version_cuda_torch():
     mv = compose_model_version("pnnbao-ump/VieNeu-TTS-v2", "cuda", "ignored.gguf")
     assert mv == "vieneu-tts-v2+torch+neucodec"
+
+
+from app.schemas import SynthesizeRequest
+
+
+def test_synthesize_request_defaults():
+    r = SynthesizeRequest(text="xin chào")
+    assert r.voice_id is None
+    assert r.speed == 1.0
+    assert r.format == "wav"
