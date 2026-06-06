@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import wave
+from typing import Iterator
 
 import numpy as np
 
@@ -33,3 +34,13 @@ def duration_ms(wav_bytes: bytes) -> int:
     """Duration of an encoded WAV in milliseconds."""
     with wave.open(io.BytesIO(wav_bytes), "rb") as w:
         return round(w.getnframes() / w.getframerate() * 1000)
+
+
+def wav_frames(wav_bytes: bytes) -> Iterator[bytes]:
+    """Yield a complete WAV in <=8192-byte frames; concatenation == ``wav_bytes``.
+
+    v1 streaming synthesizes the full clip then chunks it (valid WAV, parity with the
+    stub's streaming lane). True token-level streaming is a future enhancement.
+    """
+    for i in range(0, len(wav_bytes), _FRAME_BYTES):
+        yield wav_bytes[i : i + _FRAME_BYTES]

@@ -28,3 +28,14 @@ def test_encode_wav_clips_and_scales():
 def test_duration_ms():
     data = encode_wav(np.zeros(24000, dtype=np.float32))  # 1.0s
     assert duration_ms(data) == 1000
+
+
+from app.audio import wav_frames
+
+
+def test_wav_frames_concatenate_to_whole():
+    data = encode_wav(np.zeros(24000, dtype=np.float32))
+    frames = list(wav_frames(data))
+    assert b"".join(frames) == data
+    assert all(len(f) <= 8192 for f in frames)
+    assert len(frames) > 1  # 48KB+ of audio splits into multiple frames
