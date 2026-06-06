@@ -1,0 +1,47 @@
+# eread-tts-model-serving — common tasks (uv-driven)
+.DEFAULT_GOAL := help
+
+# Override on the CLI, e.g. `make run PORT=9000 EXTRA=gpu`
+PORT  ?= 8800
+EXTRA ?= speed          # extra to install: speed (CPU) | gpu,speed (CUDA/ROCm)
+IMAGE ?= tts            # docker image name prefix
+
+.PHONY: help install run dev test lint clean env \
+        docker-cpu docker-cuda docker-rocm docker-run
+
+help: ## Show this help
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
+		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+install: ## Create .venv and install deps (EXTRA=speed|gpu,speed)
+	uv sync --extra $(EXTRA)
+
+env: ## Copy .env.example -> .env (won't overwrite)
+	@test -f .env || cp .env.example .env && echo ".env ready"
+
+run: install ## Start the service (reads .env if present)
+	TTS_DEVICE=$${TTS_DEVICE:-auto} uv run uvicorn app.main:app --host 0.0.0.0 --port $(PORT)
+
+dev: install ## Start with autoreload on code changes
+	uv run uvicorn app.main:app --host 0.0.0.0 --port $(PORT) --reload
+
+test: ## Run unit + API tests (no weights)
+	uv run pytest -q
+
+lint: ## Compile-check all sources
+	uv run python -m compileall -q app tests
+
+clean: ## Remove venv and caches
+	rm -rf .venv .pytest_cache **/__pycache__ *.egg-info
+
+docker-cpu: ## Build CPU image -> $(IMAGE)-cpu
+	docker build -f docker/Dockerfile.cpu -t $(IMAGE)-cpu .
+
+docker-cuda: ## Build CUDA image -> $(IMAGE)-cuda
+	docker build -f docker/Dockerfile.cuda -t $(IMAGE)-cuda .
+
+docker-rocm: ## Build ROCm image -> $(IMAGE)-rocm
+	docker build -f docker/Dockerfile.rocm -t $(IMAGE)-rocm .
+
+docker-run: ## Run $(IMAGE)-cpu mapping $(PORT)
+	docker run --rm -p $(PORT):8800 --env-file .env $(IMAGE)-cpu

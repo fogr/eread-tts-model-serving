@@ -6,9 +6,31 @@ Wraps the [`vieneu`](https://pypi.org/project/vieneu/) package; ships 6 preset v
 
 ## Run (local, CPU)
 
+Needs [`uv`](https://docs.astral.sh/uv/). Python 3.11 is pinned via `.python-version`.
+
 ```bash
+cp .env.example .env            # tweak TTS_* vars as needed (optional)
 uv sync --extra speed           # base = CPU (GGUF + ONNX codec, no torch)
 TTS_DEVICE=cpu uv run uvicorn app.main:app --port 8800
+```
+
+Service listens on `http://localhost:8800`. First request downloads the model weights
+(cached afterwards). Check it is up:
+
+```bash
+curl -s localhost:8800/healthz        # {"status":"ok","model_loaded":...}
+```
+
+### Makefile shortcuts
+
+```bash
+make env        # cp .env.example -> .env
+make install    # uv sync (EXTRA=speed default; EXTRA=gpu,speed for CUDA/ROCm)
+make run        # start service on :8800 (PORT=… to override)
+make dev        # start with --reload
+make test       # uv run pytest
+make docker-cpu # build the CPU image
+make help       # list all targets
 ```
 
 ## API
