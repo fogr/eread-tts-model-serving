@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     watermark: bool = True
     max_chars: int = 256
 
+    # Target Opus bitrate (kbps) for format="opus". libopus VBR averages this; 24 kbps keeps
+    # 24 kHz mono speech ~10x smaller than WAV. Encoded by ffmpeg/libopus (real bps target).
+    opus_bitrate_kbps: int = 24
+
     hf_token: str = ""
     host: str = "0.0.0.0"
     port: int = 8800

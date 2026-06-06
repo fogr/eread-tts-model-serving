@@ -1,6 +1,9 @@
 # tests/test_api.py
 import io
+import shutil
 import wave
+
+import pytest
 
 
 def test_healthz(client):
@@ -29,6 +32,14 @@ def test_synthesize_returns_wav(client):
     assert r.headers["content-type"] == "audio/wav"
     with wave.open(io.BytesIO(r.content), "rb") as w:
         assert w.getframerate() == 24000
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not on PATH")
+def test_synthesize_opus_returns_ogg(client):
+    r = client.post("/v1/synthesize", json={"text": "xin chào", "format": "opus"})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "audio/ogg"
+    assert r.content[:4] == b"OggS"  # Ogg container magic
 
 
 def test_synthesize_empty_text_400(client):

@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import StreamingResponse
 
+from app.audio import MEDIA_TYPES, SUPPORTED_FORMATS
 from app.deps import get_engine
 from app.engine import Engine
 from app.schemas import HealthOut, ModelOut, SynthesizeRequest, VoiceOut
@@ -55,33 +56,34 @@ def voices(engine: Engine = Depends(get_engine)) -> list[VoiceOut]:
 
 
 def _validate_format(fmt: str) -> None:
-    if fmt != "wav":
-        raise HTTPException(status_code=400, detail=f"unsupported format {fmt!r}; v1 supports 'wav'")
+    if fmt not in SUPPORTED_FORMATS:
+        supported = ", ".join(repr(f) for f in SUPPORTED_FORMATS)
+        raise HTTPException(status_code=400, detail=f"unsupported format {fmt!r}; supported: {supported}")
 
 
 @app.post("/v1/synthesize")
 def synthesize(req: SynthesizeRequest, engine: Engine = Depends(get_engine)) -> Response:
     _validate_format(req.format)
     try:
-        data = engine.synth(req.text, req.voice_id, req.speed)
+        data = engine.synth(req.text, req.voice_id, req.speed, req.format)
     except (KeyError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=f"unknown voice or bad input: {exc}")
     except RuntimeError as exc:
         logger.exception("synthesis failed")
         raise HTTPException(status_code=503, detail=f"model not ready: {exc}")
-    return Response(content=data, media_type="audio/wav")
+    return Response(content=data, media_type=MEDIA_TYPES[req.format])
 
 
 @app.post("/v1/synthesize/stream")
 def synthesize_stream(req: SynthesizeRequest, engine: Engine = Depends(get_engine)) -> StreamingResponse:
     _validate_format(req.format)
     try:
-        frames = engine.synth_stream(req.text, req.voice_id, req.speed)
+        frames = engine.synth_stream(req.text, req.voice_id, req.speed, req.format)
     except (KeyError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=f"unknown voice or bad input: {exc}")
     except RuntimeError as exc:
         logger.exception("synthesis failed")
         raise HTTPException(status_code=503, detail=f"model not ready: {exc}")
-    return StreamingResponse(frames, media_type="audio/wav")
+    return StreamingResponse(frames, media_type=MEDIA_TYPES[req.format])
 
 

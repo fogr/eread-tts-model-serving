@@ -37,16 +37,24 @@ make help       # list all targets
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/v1/synthesize` | `{text, voice_id?, speed?, format?}` | `audio/wav` |
-| POST | `/v1/synthesize/stream` | same | streamed `audio/wav` |
+| POST | `/v1/synthesize` | `{text, voice_id?, speed?, format?}` | `audio/wav` or `audio/ogg` |
+| POST | `/v1/synthesize/stream` | same | streamed `audio/wav` or `audio/ogg` |
 | GET | `/v1/voices` | — | `[{id, description}]` |
 | GET | `/v1/model` | — | `{model_version, device, backbone_repo}` |
 | GET | `/healthz` | — | `{status, model_loaded}` |
+
+`format` is `"wav"` (PCM16, default) or `"opus"` (Ogg Opus, ~10x smaller — set
+`TTS_OPUS_BITRATE_KBPS`, default 24, to tune size/quality). Opus output needs the
+`ffmpeg` binary on PATH (bundled in the Docker images).
 
 ```bash
 curl -s -X POST localhost:8800/v1/synthesize \
   -H 'content-type: application/json' \
   -d '{"text":"Xin chào","voice_id":"vn-female"}' -o out.wav
+
+curl -s -X POST localhost:8800/v1/synthesize \
+  -H 'content-type: application/json' \
+  -d '{"text":"Xin chào","format":"opus"}' -o out.opus
 ```
 
 ## Backends

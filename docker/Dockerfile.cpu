@@ -2,7 +2,7 @@ FROM python:3.11-slim
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
+    build-essential libsndfile1 ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml ./
 RUN uv pip install --system --no-cache ".[speed]"
 COPY app ./app
