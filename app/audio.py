@@ -44,3 +44,19 @@ def wav_frames(wav_bytes: bytes) -> Iterator[bytes]:
     """
     for i in range(0, len(wav_bytes), _FRAME_BYTES):
         yield wav_bytes[i : i + _FRAME_BYTES]
+
+
+def time_stretch(samples: np.ndarray, speed: float) -> np.ndarray:
+    """Pitch-preserving time-stretch. ``speed`` > 1 is faster (shorter).
+
+    No-op (returns the input unchanged) when ``speed == 1.0`` so the librosa import is
+    only paid for when a non-default speed is requested. Approximate — VieNeu has no
+    native speed control.
+    """
+    if speed == 1.0:
+        return samples
+    if speed <= 0:
+        raise ValueError(f"speed must be > 0, got {speed}")
+    import librosa  # lazy: heavy, only needed off the default path
+
+    return librosa.effects.time_stretch(np.asarray(samples, dtype=np.float32), rate=speed)

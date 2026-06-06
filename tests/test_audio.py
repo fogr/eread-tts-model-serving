@@ -39,3 +39,18 @@ def test_wav_frames_concatenate_to_whole():
     assert b"".join(frames) == data
     assert all(len(f) <= 8192 for f in frames)
     assert len(frames) > 1  # 48KB+ of audio splits into multiple frames
+
+
+from app.audio import time_stretch
+
+
+def test_time_stretch_noop_at_1():
+    samples = np.ones(1000, dtype=np.float32)
+    out = time_stretch(samples, 1.0)
+    assert out is samples  # exact no-op, no librosa import
+
+
+def test_time_stretch_faster_is_shorter():
+    samples = np.sin(np.linspace(0, 40 * np.pi, 24000)).astype(np.float32)
+    out = time_stretch(samples, 2.0)  # 2x speed -> ~half length
+    assert len(out) < len(samples) * 0.7
