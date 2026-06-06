@@ -1,0 +1,65 @@
+# eread-tts-model-serving
+
+Standalone HTTP service serving **VieNeu-TTS** (Vietnamese, NeuTTS Air architecture) for
+`eread-tts-svc`. One codebase, three backends: **CPU**, **NVIDIA CUDA**, **AMD ROCm**.
+Wraps the [`vieneu`](https://pypi.org/project/vieneu/) package; ships 6 preset voices.
+
+## Run (local, CPU)
+
+```bash
+pip install ".[speed]"          # base = CPU (GGUF + ONNX codec, no torch)
+TTS_DEVICE=cpu uvicorn app.main:app --port 8800
+```
+
+## API
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/v1/synthesize` | `{text, voice_id?, speed?, format?}` | `audio/wav` |
+| POST | `/v1/synthesize/stream` | same | streamed `audio/wav` |
+| GET | `/v1/voices` | — | `[{id, description}]` |
+| GET | `/v1/model` | — | `{model_version, device, backbone_repo}` |
+| GET | `/healthz` | — | `{status, model_loaded}` |
+
+```bash
+curl -s -X POST localhost:8800/v1/synthesize \
+  -H 'content-type: application/json' \
+  -d '{"text":"Xin chào","voice_id":"vn-female"}' -o out.wav
+```
+
+## Backends
+
+| Backend | Build | Notes |
+|---|---|---|
+| CPU | `docker build -f docker/Dockerfile.cpu -t tts-cpu .` | GGUF-Q4 + ONNX codec. Best for dev/laptops. |
+| NVIDIA | `docker build -f docker/Dockerfile.cuda -t tts-cuda .` | torch cu128, safetensors backbone. `--gpus all`. |
+| AMD ROCm | `docker build -f docker/Dockerfile.rocm -t tts-rocm .` | torch rocm6.4. RX 9070 XT = RDNA4/gfx1201, needs ROCm ≥6.4. |
+
+### Hardware profiles
+
+| Machine | `TTS_DEVICE` | Model |
+|---|---|---|
+| 1050Ti laptop | `cpu` | 0.3B-Q4 GGUF (Pascal FP16 weak; CPU is faster) |
+| RX 9070 XT | `cuda` | VieNeu-TTS-v2 |
+| NVIDIA server | `cuda` | VieNeu-TTS-v2 |
+
+`TTS_DEVICE=auto` picks CUDA if torch sees a GPU, else CPU. All settings are `TTS_`-prefixed
+env vars (see `.env.example`).
+
+## Config (env, `TTS_` prefix)
+
+`DEVICE`, `BACKBONE_REPO`, `GGUF_FILENAME`, `DEFAULT_VOICE`, `TEMPERATURE`, `TOP_K`,
+`WATERMARK`, `MAX_CHARS`, `HF_TOKEN`, `HOST`, `PORT`.
+
+## Integration with eread-tts-svc
+
+`model_version` (e.g. `vieneu-tts-v2+gguf-q4+onnx`) is returned by `/v1/model` and folds
+into the svc's content-addressed `audio_key`, so swapping models there re-synthesizes
+cleanly. A `RemoteTTSEngine` in that repo POSTs to `/v1/synthesize` (future work).
+
+## Tests
+
+```bash
+pytest                              # unit + API (no weights, fast)
+TTS_RUN_INTEGRATION=1 pytest -m integration   # loads real model on CPU (slow, downloads)
+```

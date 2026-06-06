@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eread-tts-model-serving"
+version = "0.1.0"
+description = "Standalone VieNeu-TTS serving service (CPU/CUDA/ROCm) for the eread reader."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "vieneu>=2",
+]
+
+[project.optional-dependencies]
+# GPU backends: torch/torchaudio installed from the cu128 or rocm6.4 index in the Dockerfile.
+gpu = ["torch", "torchaudio", "neucodec>=0.0.4"]
+# Pitch-preserving speed control (only imported when speed != 1.0).
+speed = ["librosa>=0.10"]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "httpx>=0.27", "librosa>=0.10"]
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+    "integration: loads the real VieNeu-TTS model; auto-skips when weights/torch unavailable",
+]
