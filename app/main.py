@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import StreamingResponse
@@ -13,7 +14,25 @@ from app.schemas import HealthOut, ModelOut, SynthesizeRequest, VoiceOut
 
 logger = logging.getLogger("vieneu-serving")
 
-app = FastAPI(title="eread-tts-model-serving", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Best-effort eager model load so the first request isn't slow. Never crashes boot.
+
+    Not triggered by the API tests: the fixture builds ``TestClient(app)`` without a
+    ``with`` block, so lifespan startup never runs and the model is never loaded.
+    """
+    try:
+        engine = get_engine()
+        warmup = getattr(engine, "warmup", None)
+        if callable(warmup):
+            warmup()
+    except Exception:  # noqa: BLE001 — degrade to lazy load on first request
+        logger.exception("startup warmup failed; model will load on first request")
+    yield
+
+
+app = FastAPI(title="eread-tts-model-serving", version="0.1.0", lifespan=lifespan)
 
 
 @app.get("/healthz", response_model=HealthOut)
@@ -66,17 +85,3 @@ def synthesize_stream(req: SynthesizeRequest, engine: Engine = Depends(get_engin
     return StreamingResponse(frames, media_type="audio/wav")
 
 
-@app.on_event("startup")
-def _warmup() -> None:
-    """Best-effort eager model load so the first request isn't slow. Never crashes boot.
-
-    Does not run under the API tests: the test fixture builds ``TestClient(app)`` without
-    a ``with`` block, so FastAPI's startup events don't fire — the model is never loaded.
-    """
-    try:
-        engine = get_engine()
-        warmup = getattr(engine, "warmup", None)
-        if callable(warmup):
-            warmup()
-    except Exception:  # noqa: BLE001 — degrade to lazy load on first request
-        logger.exception("startup warmup failed; model will load on first request")

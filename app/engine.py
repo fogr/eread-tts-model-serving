@@ -109,6 +109,7 @@ class VieNeuEngine:
             temperature=self._settings.temperature,
             top_k=self._settings.top_k,
             apply_watermark=self._settings.watermark,
+            max_chars=self._settings.max_chars,
         )
         audio = time_stretch(audio, speed)
         return encode_wav(audio)

@@ -3,7 +3,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml ./
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[speed]"
 COPY app ./app
 ENV TTS_DEVICE=cpu TTS_HOST=0.0.0.0 TTS_PORT=8800
 EXPOSE 8800

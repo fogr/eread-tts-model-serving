@@ -28,7 +28,7 @@ class FakeEngine:
 
     def synth(self, text: str, voice_id, speed: float) -> bytes:
         if voice_id is not None and voice_id != "vn-female":
-            raise KeyError(voice_id)
+            raise ValueError(voice_id)
         self.calls.append((text, voice_id, speed))
         return encode_wav(np.zeros(2400, dtype=np.float32))
 
