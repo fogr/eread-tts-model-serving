@@ -145,8 +145,10 @@ The model samples (`temperature`, `top_k`), and watermarking adds variation, so 
 is **not** byte-identical across calls. This is acceptable: `eread-tts-svc` content-
 addresses by **input hash** (norm_text, voice, speed, model_version, format), not by
 audio bytes, and its object store is write-once — so audio is produced once per key and
-never recomputed. For re-synthesis stability we default to low `temperature` / `top_k=1`
-(near-greedy). `apply_watermark` is configurable (default on, respecting upstream).
+never recomputed. We therefore use the **model-recommended sampling** (`temperature=1.0`,
+`top_k=50`); near-greedy decode (low temp / `top_k=1`) is NOT safe — the TTS LM then fails
+to emit its stop token and rambles to the context limit (~34 s regardless of input).
+`apply_watermark` is configurable (default on, respecting upstream).
 
 ## Dependencies & packaging
 

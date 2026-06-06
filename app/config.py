@@ -24,10 +24,12 @@ class Settings(BaseSettings):
     # Empty -> the model's own default preset voice.
     default_voice: str = ""
 
-    # Near-greedy decode for re-synthesis stability (output is not byte-critical: the
-    # svc caches by input hash, not audio bytes).
-    temperature: float = 0.3
-    top_k: int = 1
+    # Model-recommended sampling. Do NOT lower to near-greedy (temp~0 / top_k=1): this TTS
+    # LM then fails to emit its stop token and rambles to the context limit (~34 s of audio
+    # regardless of input). Determinism is not needed anyway — the svc caches by input hash,
+    # not audio bytes.
+    temperature: float = 1.0
+    top_k: int = 50
     watermark: bool = True
     max_chars: int = 256
 

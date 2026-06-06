@@ -6,7 +6,7 @@ def test_settings_defaults():
     s = Settings()
     assert s.device == "auto"
     assert s.backbone_repo == "pnnbao-ump/VieNeu-TTS-v2"
-    assert s.top_k == 1
+    assert s.top_k == 50
 
 
 def test_resolve_device_explicit_cpu():
