@@ -10,8 +10,17 @@ Needs [`uv`](https://docs.astral.sh/uv/). Python 3.11 is pinned via `.python-ver
 
 ```bash
 cp .env.example .env            # tweak TTS_* vars as needed (optional)
-uv sync --extra speed           # base = CPU (GGUF + ONNX codec, no torch)
+uv sync --extra cpu             # CPU: GGUF + ONNX codec, no torch
 TTS_DEVICE=cpu uv run uvicorn app.main:app --port 8800
+```
+
+GPU is one extra away — torch/torchaudio resolve from the matching PyTorch index
+automatically (see `[tool.uv.sources]`), no `--index-url` juggling:
+
+```bash
+uv sync --extra rocm            # AMD ROCm 6.4 (RX 9070 XT, gfx1201)
+uv sync --extra cu128           # NVIDIA CUDA 12.8
+TTS_DEVICE=cuda uv run uvicorn app.main:app --port 8800   # 'cuda' covers ROCm too
 ```
 
 Service listens on `http://localhost:8800`. First request downloads the model weights
@@ -25,7 +34,7 @@ curl -s localhost:8800/healthz        # {"status":"ok","model_loaded":...}
 
 ```bash
 make env        # cp .env.example -> .env
-make install    # uv sync (EXTRA=speed default; EXTRA=gpu,speed for CUDA/ROCm)
+make install    # uv sync (EXTRA=cpu default; EXTRA=cu128|rocm for GPU)
 make run        # start service on :8800 (PORT=… to override)
 make dev        # start with --reload
 make test       # uv run pytest

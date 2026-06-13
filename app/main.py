@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Response
@@ -23,6 +24,13 @@ async def lifespan(app: FastAPI):
     Not triggered by the API tests: the fixture builds ``TestClient(app)`` without a
     ``with`` block, so lifespan startup never runs and the model is never loaded.
     """
+    # uvicorn configures its own loggers but NOT the root logger, so our INFO lines
+    # are dropped by default. Borrow uvicorn's handlers/format so they surface.
+    uvicorn_handlers = logging.getLogger("uvicorn").handlers
+    if uvicorn_handlers:
+        logger.handlers = uvicorn_handlers
+        logger.propagate = False
+    logger.setLevel(logging.INFO)
     try:
         engine = get_engine()
         warmup = getattr(engine, "warmup", None)
@@ -64,6 +72,7 @@ def _validate_format(fmt: str) -> None:
 @app.post("/v1/synthesize")
 def synthesize(req: SynthesizeRequest, engine: Engine = Depends(get_engine)) -> Response:
     _validate_format(req.format)
+    t0 = time.perf_counter()
     try:
         data = engine.synth(req.text, req.voice_id, req.speed, req.format)
     except (KeyError, ValueError) as exc:
@@ -71,6 +80,11 @@ def synthesize(req: SynthesizeRequest, engine: Engine = Depends(get_engine)) -> 
     except RuntimeError as exc:
         logger.exception("synthesis failed")
         raise HTTPException(status_code=503, detail=f"model not ready: {exc}")
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+    logger.info(
+        "synthesize ok: %d chars, voice=%s, format=%s -> %d bytes in %.0f ms",
+        len(req.text), req.voice_id, req.format, len(data), elapsed_ms,
+    )
     return Response(content=data, media_type=MEDIA_TYPES[req.format])
 
 

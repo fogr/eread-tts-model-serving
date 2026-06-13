@@ -81,6 +81,15 @@ class VieNeuEngine:
         else:
             # transformers (safetensors) backbone + torch NeuCodec on the GPU.
             # gguf_filename=None forces the non-GGUF path (see vieneu standard._load_backbone).
+            import torch  # already a dep on this path
+
+            if not torch.cuda.is_available():
+                logger.warning(
+                    "TTS_DEVICE=%s but torch sees no GPU (device_count=0) — inference will "
+                    "run on CPU and be slow. On RX 9070 XT (gfx1201/RDNA4) set "
+                    "HSA_OVERRIDE_GFX_VERSION=12.0.0 (use `make run-rocm`).",
+                    self._device,
+                )
             self._tts = Vieneu(
                 mode="standard",
                 backbone_repo=s.backbone_repo,
@@ -102,7 +111,7 @@ class VieNeuEngine:
         name = voice_id or (self._settings.default_voice or None)
         return tts.get_preset_voice(name)  # None -> model default voice
 
-    def synth(self, text: str, voice_id: str | None, speed: float, fmt: str = "wav") -> bytes:
+    def synth(self, text: str, voice_id: str | None, speed: float, fmt: str = "opus") -> bytes:
         tts = self._ensure()
         voice = self._voice_arg(tts, voice_id)
         audio = tts.infer(
