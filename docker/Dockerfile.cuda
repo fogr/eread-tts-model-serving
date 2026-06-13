@@ -2,12 +2,14 @@ FROM nvidia/cuda:12.8.0-runtime-ubuntu22.04
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3.11 build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
-COPY pyproject.toml ./
-# torch/torchaudio from the CUDA 12.8 index, then the package + gpu extra.
-RUN uv pip install --system --no-cache --python python3.11 torch torchaudio --index-url https://download.pytorch.org/whl/cu128 \
-    && uv pip install --system --no-cache --python python3.11 ".[gpu,speed]"
+    python3.11 build-essential libsndfile1 ffmpeg && rm -rf /var/lib/apt/lists/*
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv UV_PYTHON=python3.11
+# Deps first (cached across app edits); torch/torchaudio resolve from the cu128
+# index via [tool.uv.sources]. Then install the project itself.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --extra cu128 --no-install-project
 COPY app ./app
+RUN uv sync --frozen --no-dev --extra cu128
 ENV TTS_DEVICE=cuda TTS_HOST=0.0.0.0 TTS_PORT=8800
 EXPOSE 8800
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8800"]
+CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8800"]

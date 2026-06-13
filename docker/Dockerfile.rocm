@@ -2,14 +2,16 @@ FROM rocm/dev-ubuntu-22.04:6.4-complete
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3.11 build-essential libsndfile1 && rm -rf /var/lib/apt/lists/*
-COPY pyproject.toml ./
-# torch/torchaudio from the ROCm 6.4 index, then the package + gpu extra.
-RUN uv pip install --system --no-cache --python python3.11 torch torchaudio --index-url https://download.pytorch.org/whl/rocm6.4 \
-    && uv pip install --system --no-cache --python python3.11 ".[gpu,speed]"
+    python3.11 build-essential libsndfile1 ffmpeg && rm -rf /var/lib/apt/lists/*
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv UV_PYTHON=python3.11
+# Deps first (cached across app edits); torch/torchaudio resolve from the rocm6.4
+# index via [tool.uv.sources]. Then install the project itself.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --extra rocm --no-install-project
 COPY app ./app
+RUN uv sync --frozen --no-dev --extra rocm
 # RX 9070 XT is gfx1201 (RDNA4). On ROCm builds that don't yet enumerate it, uncomment:
 # ENV HSA_OVERRIDE_GFX_VERSION=12.0.0
 ENV TTS_DEVICE=cuda TTS_HOST=0.0.0.0 TTS_PORT=8800
 EXPOSE 8800
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8800"]
+CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8800"]

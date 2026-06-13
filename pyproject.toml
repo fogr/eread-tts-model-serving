@@ -17,11 +17,43 @@ dependencies = [
     "vieneu>=2",
 ]
 
+# One extra per backend, mutually exclusive. `librosa` (pitch-preserving speed,
+# imported only when speed != 1.0) ships in all three. torch/torchaudio resolve from
+# the matching PyTorch index below — see [tool.uv.sources]; CPU is GGUF+ONNX, no torch.
 [project.optional-dependencies]
-# GPU backends: torch/torchaudio installed from the cu128 or rocm6.4 index in the Dockerfile.
-gpu = ["torch", "torchaudio", "neucodec>=0.0.4"]
-# Pitch-preserving speed control (only imported when speed != 1.0).
-speed = ["librosa>=0.10"]
+cpu   = ["librosa>=0.10"]
+cu128 = ["torch", "torchaudio", "neucodec>=0.0.4", "librosa>=0.10"]
+# pytorch-triton-rocm is torch's transitive dep but lives only on the rocm index;
+# [tool.uv.sources] is honored only for *direct* deps, so list it explicitly here.
+rocm  = ["torch", "torchaudio", "pytorch-triton-rocm", "neucodec>=0.0.4", "librosa>=0.10"]
+
+# Native uv: pick a backend with `uv sync --extra <cpu|cu128|rocm>`. torch's wheel index
+# is chosen per-extra instead of an imperative `uv pip install --index-url`.
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cu128" }, { extra = "rocm" }]]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true                       # used only by packages naming it in [tool.uv.sources]
+
+[[tool.uv.index]]
+name = "pytorch-rocm"
+url = "https://download.pytorch.org/whl/rocm6.4"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-rocm",  extra = "rocm" },
+]
+torchaudio = [
+    { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-rocm",  extra = "rocm" },
+]
+# Transitive ROCm triton: only torch+rocm pulls it, and it lives on the rocm index
+# (explicit index is otherwise off-limits to non-pinned packages).
+pytorch-triton-rocm = { index = "pytorch-rocm" }
 
 [dependency-groups]
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "httpx>=0.27", "librosa>=0.10"]

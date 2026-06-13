@@ -10,8 +10,17 @@ Needs [`uv`](https://docs.astral.sh/uv/). Python 3.11 is pinned via `.python-ver
 
 ```bash
 cp .env.example .env            # tweak TTS_* vars as needed (optional)
-uv sync --extra speed           # base = CPU (GGUF + ONNX codec, no torch)
+uv sync --extra cpu             # CPU: GGUF + ONNX codec, no torch
 TTS_DEVICE=cpu uv run uvicorn app.main:app --port 8800
+```
+
+GPU is one extra away — torch/torchaudio resolve from the matching PyTorch index
+automatically (see `[tool.uv.sources]`), no `--index-url` juggling:
+
+```bash
+uv sync --extra rocm            # AMD ROCm 6.4 (RX 9070 XT, gfx1201)
+uv sync --extra cu128           # NVIDIA CUDA 12.8
+TTS_DEVICE=cuda uv run uvicorn app.main:app --port 8800   # 'cuda' covers ROCm too
 ```
 
 Service listens on `http://localhost:8800`. First request downloads the model weights
@@ -25,7 +34,7 @@ curl -s localhost:8800/healthz        # {"status":"ok","model_loaded":...}
 
 ```bash
 make env        # cp .env.example -> .env
-make install    # uv sync (EXTRA=speed default; EXTRA=gpu,speed for CUDA/ROCm)
+make install    # uv sync (EXTRA=cpu default; EXTRA=cu128|rocm for GPU)
 make run        # start service on :8800 (PORT=… to override)
 make dev        # start with --reload
 make test       # uv run pytest
@@ -37,16 +46,24 @@ make help       # list all targets
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/v1/synthesize` | `{text, voice_id?, speed?, format?}` | `audio/wav` |
-| POST | `/v1/synthesize/stream` | same | streamed `audio/wav` |
+| POST | `/v1/synthesize` | `{text, voice_id?, speed?, format?}` | `audio/wav` or `audio/ogg` |
+| POST | `/v1/synthesize/stream` | same | streamed `audio/wav` or `audio/ogg` |
 | GET | `/v1/voices` | — | `[{id, description}]` |
 | GET | `/v1/model` | — | `{model_version, device, backbone_repo}` |
 | GET | `/healthz` | — | `{status, model_loaded}` |
+
+`format` is `"wav"` (PCM16, default) or `"opus"` (Ogg Opus, ~10x smaller — set
+`TTS_OPUS_BITRATE_KBPS`, default 24, to tune size/quality). Opus output needs the
+`ffmpeg` binary on PATH (bundled in the Docker images).
 
 ```bash
 curl -s -X POST localhost:8800/v1/synthesize \
   -H 'content-type: application/json' \
   -d '{"text":"Xin chào","voice_id":"vn-female"}' -o out.wav
+
+curl -s -X POST localhost:8800/v1/synthesize \
+  -H 'content-type: application/json' \
+  -d '{"text":"Xin chào","format":"opus"}' -o out.opus
 ```
 
 ## Backends

@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from typing import Iterator, Protocol
 
-from app.audio import encode_wav, time_stretch, wav_frames
+from app.audio import encode, time_stretch, wav_frames
 from app.config import Settings, compose_model_version, resolve_device
 from app.schemas import VoiceOut
 
@@ -27,8 +27,10 @@ class Engine(Protocol):
     def backbone_repo(self) -> str: ...
     def ready(self) -> bool: ...
     def voices(self) -> list[VoiceOut]: ...
-    def synth(self, text: str, voice_id: str | None, speed: float) -> bytes: ...
-    def synth_stream(self, text: str, voice_id: str | None, speed: float) -> Iterator[bytes]: ...
+    def synth(self, text: str, voice_id: str | None, speed: float, fmt: str = "wav") -> bytes: ...
+    def synth_stream(
+        self, text: str, voice_id: str | None, speed: float, fmt: str = "wav"
+    ) -> Iterator[bytes]: ...
 
 
 class VieNeuEngine:
@@ -79,6 +81,15 @@ class VieNeuEngine:
         else:
             # transformers (safetensors) backbone + torch NeuCodec on the GPU.
             # gguf_filename=None forces the non-GGUF path (see vieneu standard._load_backbone).
+            import torch  # already a dep on this path
+
+            if not torch.cuda.is_available():
+                logger.warning(
+                    "TTS_DEVICE=%s but torch sees no GPU (device_count=0) — inference will "
+                    "run on CPU and be slow. On RX 9070 XT (gfx1201/RDNA4) set "
+                    "HSA_OVERRIDE_GFX_VERSION=12.0.0 (use `make run-rocm`).",
+                    self._device,
+                )
             self._tts = Vieneu(
                 mode="standard",
                 backbone_repo=s.backbone_repo,
@@ -100,7 +111,7 @@ class VieNeuEngine:
         name = voice_id or (self._settings.default_voice or None)
         return tts.get_preset_voice(name)  # None -> model default voice
 
-    def synth(self, text: str, voice_id: str | None, speed: float) -> bytes:
+    def synth(self, text: str, voice_id: str | None, speed: float, fmt: str = "opus") -> bytes:
         tts = self._ensure()
         voice = self._voice_arg(tts, voice_id)
         audio = tts.infer(
@@ -112,11 +123,13 @@ class VieNeuEngine:
             max_chars=self._settings.max_chars,
         )
         audio = time_stretch(audio, speed)
-        return encode_wav(audio)
+        return encode(audio, fmt, opus_bitrate_kbps=self._settings.opus_bitrate_kbps)
 
-    def synth_stream(self, text: str, voice_id: str | None, speed: float) -> Iterator[bytes]:
-        # v1: synthesize fully, then chunk (valid WAV). See audio.wav_frames.
-        return wav_frames(self.synth(text, voice_id, speed))
+    def synth_stream(
+        self, text: str, voice_id: str | None, speed: float, fmt: str = "wav"
+    ) -> Iterator[bytes]:
+        # v1: synthesize fully, then chunk (valid WAV/Ogg). See audio.wav_frames.
+        return wav_frames(self.synth(text, voice_id, speed, fmt))
 
     def voices(self) -> list[VoiceOut]:
         tts = self._ensure()

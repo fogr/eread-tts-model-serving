@@ -9,7 +9,7 @@ class SynthesizeRequest(BaseModel):
     text: str = Field(min_length=1)
     voice_id: str | None = None     # None -> service default voice
     speed: float = Field(default=1.0, gt=0)
-    format: str = "wav"             # v1 supports "wav" only
+    format: str = "wav"             # "wav" (PCM16) or "opus" (Ogg Opus, ~10x smaller)
 
 
 class VoiceOut(BaseModel):

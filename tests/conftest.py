@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app.audio import encode_wav, wav_frames
+from app.audio import encode, wav_frames
 from app.schemas import VoiceOut
 
 
@@ -26,14 +26,14 @@ class FakeEngine:
     def voices(self) -> list[VoiceOut]:
         return [VoiceOut(id="vn-female", description="Hương (Female, North)")]
 
-    def synth(self, text: str, voice_id, speed: float) -> bytes:
+    def synth(self, text: str, voice_id, speed: float, fmt: str = "wav") -> bytes:
         if voice_id is not None and voice_id != "vn-female":
             raise ValueError(voice_id)
-        self.calls.append((text, voice_id, speed))
-        return encode_wav(np.zeros(2400, dtype=np.float32))
+        self.calls.append((text, voice_id, speed, fmt))
+        return encode(np.zeros(2400, dtype=np.float32), fmt)
 
-    def synth_stream(self, text: str, voice_id, speed: float) -> Iterator[bytes]:
-        return wav_frames(self.synth(text, voice_id, speed))
+    def synth_stream(self, text: str, voice_id, speed: float, fmt: str = "wav") -> Iterator[bytes]:
+        return wav_frames(self.synth(text, voice_id, speed, fmt))
 
 
 @pytest.fixture
